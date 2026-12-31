@@ -1,0 +1,130 @@
+import math
+from functools import lru_cache
+
+SPEED = 10**8  # basic operations per second
+
+
+# M1: original pairwise duplicate detector, Theta(n^2)
+def m1_pairwise(products):
+    duplicates, comparisons = set(), 0
+    n = len(products)
+    for i in range(n - 1):
+        for j in range(i + 1, n):
+            comparisons += 1
+            if products[i] == products[j]:  # (title, seller)
+                duplicates.add(j)
+    return sorted(duplicates), comparisons
+
+
+# M1: redesigned with a hash set, expected Theta(n)
+def m1_hashing(products):
+    seen, duplicates = set(), []
+    for i, key in enumerate(products):
+        if key in seen:
+            duplicates.append(i)
+        else:
+            seen.add(key)
+    return duplicates
+
+
+# M2: API rate limiter, returns the number of Audit calls, Theta(n)
+def m2_rate_limiter(n):
+    i, audits = 1, 0
+    while i < n:
+        for _ in range(i):
+            audits += 1
+        i *= 2
+    return audits
+
+
+# M3: S1 sequential search, returns (index, comparisons)
+def sequential_search(a, key):
+    for i, value in enumerate(a):
+        if value == key:
+            return i, i + 1
+    return -1, len(a)
+
+
+# M3: S2 iterative binary search (a must be sorted)
+def binary_search(a, key):
+    low, high, probes = 0, len(a) - 1, 0
+    while low <= high:
+        mid = (low + high) // 2
+        probes += 1  # one three-way comparison
+        if a[mid] == key:
+            return mid, probes
+        if key < a[mid]:
+            high = mid - 1
+        else:
+            low = mid + 1
+    return -1, probes
+
+
+# M3: S2 recursive binary search
+def binary_search_recursive(a, key, low, high):
+    if low > high:
+        return -1
+    mid = (low + high) // 2
+    if a[mid] == key:
+        return mid
+    if key < a[mid]:
+        return binary_search_recursive(a, key, low, mid - 1)
+    return binary_search_recursive(a, key, mid + 1, high)
+
+
+# M4 and M5 recurrences, with T(1) = 1 (exact when n is a power of 2)
+@lru_cache(maxsize=None)
+def m4_current(n):
+    return 1 if n <= 1 else 4 * m4_current(n // 2) + n
+
+
+@lru_cache(maxsize=None)
+def m4_redesign(n):
+    return 1 if n <= 1 else 2 * m4_redesign(n // 2) + n
+
+
+@lru_cache(maxsize=None)
+def m5_analytics(n):
+    return 1 if n <= 1 else 2 * m5_analytics(n // 2) + n * math.log2(n)
+
+
+# Report generator cost
+def report_cost(n):
+    return 3 * n**2 + 10 * n * math.log2(n) + 50
+
+
+def scalability_table(n=10**6):
+    log_n = math.log2(n)
+    estimates = {
+        "M1 duplicate detector": n * (n - 1) / 2,
+        "M2 rate limiter": 2 ** math.ceil(log_n) - 1,
+        "S2 binary search": math.floor(log_n) + 1,
+        "M4 current (2n^2 - n)": 2 * n**2 - n,
+        "M4 redesign": n * log_n,
+        "M5 analytics": n * log_n**2,
+    }
+    print(f"\nScalability for n = {n:,}")
+    print(f"{'Module':<24}{'Operations':>12}{'Seconds':>14}  10-min")
+    for name, ops in estimates.items():
+        seconds = ops / SPEED
+        print(f"{name:<24}{ops:>12.2e}{seconds:>14.7f}  "
+              f"{'PASS' if seconds <= 600 else 'FAIL'}")
+
+
+if __name__ == "__main__":
+    products = [("Pen", "A"), ("Bag", "B"), ("Pen", "A"),
+                ("Pen", "C"), ("Bag", "B")]
+    print("M1 pairwise (duplicates, comparisons):", m1_pairwise(products))
+    print("M1 hashing  (duplicates):", m1_hashing(products))
+    print("M2 audits for n = 1024:", m2_rate_limiter(1024))
+
+    catalogue = list(range(1, 17))
+    print("S1 search for 16:", sequential_search(catalogue, 16))
+    print("S2 search for 16:", binary_search(catalogue, 16))
+    print("S2 recursive index:",
+          binary_search_recursive(catalogue, 16, 0, len(catalogue) - 1))
+
+    print("M4 current, redesign, M5 at n = 1024:",
+          m4_current(1024), m4_redesign(1024), m5_analytics(1024))
+    print("f(n) / n^2 at n = 10^6:", report_cost(10**6) / 10**12)
+    scalability_table()
